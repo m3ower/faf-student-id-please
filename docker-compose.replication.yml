@@ -5,6 +5,23 @@
 # See docs/moderation-dms-replication.md. Only official postgres and redis images are used;
 # the scripts in docker/moderation-db and docker/dms-redis decide each node's role.
 
+# Fixed addresses on a private network, and every name pinned in each participant's
+# /etc/hosts. Docker removes a stopped container's DNS name, and a lookup of a missing name
+# is slow: a crashed node would then stall every connection attempt (the failover monitor's
+# probes, the JDBC driver) and keep the Sentinels from agreeing that the master is down. A
+# pinned name keeps resolving, so connecting to a dead node fails fast and failover proceeds.
+# Change REPLICATION_SUBNET_PREFIX only if 10.231.250.0/24 is already used on the host.
+x-replication-hosts: &replication-hosts
+  - "moderation-db:${REPLICATION_SUBNET_PREFIX:-10.231.250}.11"
+  - "moderation-db-2:${REPLICATION_SUBNET_PREFIX:-10.231.250}.12"
+  - "moderation-db-3:${REPLICATION_SUBNET_PREFIX:-10.231.250}.13"
+  - "dms-redis:${REPLICATION_SUBNET_PREFIX:-10.231.250}.21"
+  - "dms-redis-2:${REPLICATION_SUBNET_PREFIX:-10.231.250}.22"
+  - "dms-redis-3:${REPLICATION_SUBNET_PREFIX:-10.231.250}.23"
+  - "dms-redis-sentinel-1:${REPLICATION_SUBNET_PREFIX:-10.231.250}.31"
+  - "dms-redis-sentinel-2:${REPLICATION_SUBNET_PREFIX:-10.231.250}.32"
+  - "dms-redis-sentinel-3:${REPLICATION_SUBNET_PREFIX:-10.231.250}.33"
+
 x-moderation-db-env: &moderation-db-env
   POSTGRES_DB: ${MODERATION_DB_NAME:-moderation}
   POSTGRES_USER: ${MODERATION_DB_USER:-moderation}
@@ -55,7 +72,8 @@ x-dms-sentinel: &dms-sentinel
 
 x-moderation-replicated-env: &moderation-replicated-env
   # Every node; the driver connects to whichever is primary now (failover.sh promotes one).
-  DB_URL: jdbc:postgresql://moderation-db:5432,moderation-db-2:5432,moderation-db-3:5432/${MODERATION_DB_NAME:-moderation}?targetServerType=primary
+  # connectTimeout=2: a dead node costs at most two seconds before the next one is tried.
+  DB_URL: jdbc:postgresql://moderation-db:5432,moderation-db-2:5432,moderation-db-3:5432/${MODERATION_DB_NAME:-moderation}?targetServerType=primary&connectTimeout=2
 
 x-dms-replicated-env: &dms-replicated-env
   # The Sentinels name the master; REDIS_ADDR is not used in this mode.
@@ -74,6 +92,11 @@ services:
       - moderation-pg-data:/var/lib/postgresql/data
       - ./docker/moderation-db:/moderation-db:ro
       - ./docker/moderation-db/initdb/20-replication.sh:/docker-entrypoint-initdb.d/20-replication.sh:ro
+    networks:
+      default: {}
+      replication:
+        ipv4_address: ${REPLICATION_SUBNET_PREFIX:-10.231.250}.11
+    extra_hosts: *replication-hosts
 
   moderation-db-2:
     <<: *moderation-db-node
@@ -86,6 +109,11 @@ services:
     depends_on:
       moderation-db:
         condition: service_started
+    networks:
+      default: {}
+      replication:
+        ipv4_address: ${REPLICATION_SUBNET_PREFIX:-10.231.250}.12
+    extra_hosts: *replication-hosts
 
   moderation-db-3:
     <<: *moderation-db-node
@@ -98,6 +126,11 @@ services:
     depends_on:
       moderation-db:
         condition: service_started
+    networks:
+      default: {}
+      replication:
+        ipv4_address: ${REPLICATION_SUBNET_PREFIX:-10.231.250}.13
+    extra_hosts: *replication-hosts
 
   # Promotes the most up-to-date replica when the primary is gone, re-points the others, and
   # fences a former primary that comes back as a second primary.
@@ -114,16 +147,28 @@ services:
     depends_on:
       moderation-db:
         condition: service_started
+    networks:
+      default: {}
+      replication: {}
+    extra_hosts: *replication-hosts
 
   moderation-service:
     image: ${DOCKERHUB_USER:-meow3r}/student-id-moderation-service:${REPLICATION_MODERATION_VERSION:?set a failover-aware Moderation version, lab3-0.11.0 or later}
     environment:
       <<: *moderation-replicated-env
+    networks:
+      default: {}
+      replication: {}
+    extra_hosts: *replication-hosts
 
   moderation-service-2:
     image: ${DOCKERHUB_USER:-meow3r}/student-id-moderation-service:${REPLICATION_MODERATION_VERSION:?set a failover-aware Moderation version, lab3-0.11.0 or later}
     environment:
       <<: *moderation-replicated-env
+    networks:
+      default: {}
+      replication: {}
+    extra_hosts: *replication-hosts
 
   # ---------------- Discord DMs: Redis master + 2 replicas, 3 Sentinels (quorum 2) ----------------
   dms-redis:
@@ -135,6 +180,11 @@ services:
     volumes:
       - dms-redis-data:/data
       - ./docker/dms-redis:/dms-redis:ro
+    networks:
+      default: {}
+      replication:
+        ipv4_address: ${REPLICATION_SUBNET_PREFIX:-10.231.250}.21
+    extra_hosts: *replication-hosts
 
   dms-redis-2:
     <<: *dms-redis-node
@@ -147,6 +197,11 @@ services:
     depends_on:
       dms-redis:
         condition: service_started
+    networks:
+      default: {}
+      replication:
+        ipv4_address: ${REPLICATION_SUBNET_PREFIX:-10.231.250}.22
+    extra_hosts: *replication-hosts
 
   dms-redis-3:
     <<: *dms-redis-node
@@ -159,6 +214,11 @@ services:
     depends_on:
       dms-redis:
         condition: service_started
+    networks:
+      default: {}
+      replication:
+        ipv4_address: ${REPLICATION_SUBNET_PREFIX:-10.231.250}.23
+    extra_hosts: *replication-hosts
 
   dms-redis-sentinel-1:
     <<: *dms-sentinel
@@ -171,6 +231,11 @@ services:
     depends_on:
       dms-redis:
         condition: service_started
+    networks:
+      default: {}
+      replication:
+        ipv4_address: ${REPLICATION_SUBNET_PREFIX:-10.231.250}.31
+    extra_hosts: *replication-hosts
 
   dms-redis-sentinel-2:
     <<: *dms-sentinel
@@ -183,6 +248,11 @@ services:
     depends_on:
       dms-redis:
         condition: service_started
+    networks:
+      default: {}
+      replication:
+        ipv4_address: ${REPLICATION_SUBNET_PREFIX:-10.231.250}.32
+    extra_hosts: *replication-hosts
 
   dms-redis-sentinel-3:
     <<: *dms-sentinel
@@ -195,6 +265,11 @@ services:
     depends_on:
       dms-redis:
         condition: service_started
+    networks:
+      default: {}
+      replication:
+        ipv4_address: ${REPLICATION_SUBNET_PREFIX:-10.231.250}.33
+    extra_hosts: *replication-hosts
 
   discord-dms-service:
     image: ${DOCKERHUB_USER:-meow3r}/student-id-discord-dms-service:${REPLICATION_DMS_VERSION:?set a Sentinel-capable DMs version, lab3-0.11.0 or later}
@@ -207,6 +282,10 @@ services:
         condition: service_healthy
       dms-redis-sentinel-3:
         condition: service_healthy
+    networks:
+      default: {}
+      replication: {}
+    extra_hosts: *replication-hosts
 
   discord-dms-service-2:
     image: ${DOCKERHUB_USER:-meow3r}/student-id-discord-dms-service:${REPLICATION_DMS_VERSION:?set a Sentinel-capable DMs version, lab3-0.11.0 or later}
@@ -219,6 +298,10 @@ services:
         condition: service_healthy
       dms-redis-sentinel-3:
         condition: service_healthy
+    networks:
+      default: {}
+      replication: {}
+    extra_hosts: *replication-hosts
 
 volumes:
   moderation-pg-data-2:
@@ -228,3 +311,9 @@ volumes:
   dms-redis-sentinel-1:
   dms-redis-sentinel-2:
   dms-redis-sentinel-3:
+
+networks:
+  replication:
+    ipam:
+      config:
+        - subnet: ${REPLICATION_SUBNET_PREFIX:-10.231.250}.0/24
