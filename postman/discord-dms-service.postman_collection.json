@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Student ID - Discord DMs Service",
-    "description": "Discord DMs Service (Go), REST reached through the Gateway on {{baseUrl}}. Lab 4: no mocks. Every permission comes from the real Session Service through the Message Broker (session.verifyMembership, published over gRPC from Lab 4 Task 8), so {{sessionId}} must be a real session in which the moderator and junior tokens hold the listed channel assignments (junior 1: #enrollment-check and #general-mod-chat; junior 2: #faculty-check and #general-mod-chat), and its ShiftStarted must have been delivered to DMs through the Message Broker (event.ShiftStarted.v1) so the default channels exist. The old internal /api/v1/internal/... stand-ins are removed. WebSocket: negotiate through the Gateway with the same token and connect to the returned URL.\n\nAuthentication: every request sends Bearer the appropriate private player token, a real access JWT of that player (Player login, or a disposable local test signer whose public key the Gateway and DMs are configured with). The Gateway verifies it and sets X-Player-Id from its subject, so this collection sends no X-Player-Id: identity cannot be chosen by the client. Keep tokens in a private Postman environment, never in tracked files. The health request uses no authentication. Lab 4 folders: Task 3 Gateway boundary, Task 4 operational logs (log-download endpoint), Tasks 5-8 Message Broker (topics, events, topic listing). HTTP topic publication tests exercise the Broker compatibility ingress; native gRPC publication uses messaging.proto. Broker-to-service gRPC delivery requires a matching transport catalog and healthy receivers.",
+    "description": "Discord DMs Service (Go), REST reached through the Gateway on {{baseUrl}}. Lab 4: no mocks. Every permission comes from the real Session Service through the Message Broker (session.verifyMembership, published over gRPC from Lab 4 Task 8), so {{sessionId}} must be a real session in which the moderator and junior tokens hold the listed channel assignments (junior 1: #enrollment-check and #general-mod-chat; junior 2: #faculty-check and #general-mod-chat), and its ShiftStarted must have been delivered to DMs through the Message Broker (event.ShiftStarted.v1) so the default channels exist. The old internal /api/v1/internal/... stand-ins are removed. WebSocket: negotiate through the Gateway with the same token and connect to the returned URL.\n\nAuthentication: every request sends Bearer the appropriate private player token, a real access JWT of that player (Player login, or a disposable local test signer whose public key the Gateway and DMs are configured with). The Gateway verifies it and sets X-Player-Id from its subject, so this collection sends no X-Player-Id: identity cannot be chosen by the client. Keep tokens in a private Postman environment, never in tracked files. The health request uses no authentication. Lab 4 folders: Task 3 Gateway boundary, Task 4 operational logs (log-download endpoint), Tasks 5-8 Message Broker (topics, events, topic listing). HTTP topic publication tests exercise the Broker compatibility ingress; native gRPC publication uses messaging.proto. Broker-to-service gRPC delivery requires a matching transport catalog and healthy receivers. The optional Lab 5 private Warehouse reporting folder uses reportingBaseUrl (the private REST port) and its own reporting credential.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -92,6 +92,14 @@
       "key": "traceId",
       "value": "",
       "description": "Transient test state or private prerequisite. Keep exported values empty."
+    },
+    {
+      "key": "reportingBaseUrl",
+      "value": ""
+    },
+    {
+      "key": "warehouseExportToken",
+      "value": ""
     }
   ],
   "item": [
@@ -1757,6 +1765,240 @@
               }
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "Optional Lab 5 - Private Warehouse reporting",
+      "description": "Requires a running Warehouse overlay and private network access. Set reportingBaseUrl to the service origin (http://discord-dms-service:8080 inside Compose) and warehouseExportToken to its dedicated reporting credential (DMS_WAREHOUSE_EXPORT_TOKEN). Run separately from the public Gateway checks. Checks the refusals (401, 403, 400), then the version 1 channels and channel-days snapshot against the Warehouse extraction contract. An empty dataset is a valid snapshot.",
+      "item": [
+        {
+          "name": "Reporting rejects missing bearer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+                  "pm.test('UNAUTHENTICATED, from this service', () => {",
+                  "  const error = pm.response.json().error;",
+                  "  pm.expect(error.code).to.eql('UNAUTHENTICATED');",
+                  "  pm.expect(error.service).to.eql('discord-dms-service');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Service-Name",
+                "value": "warehouse-etl"
+              }
+            ],
+            "url": {
+              "raw": "{{reportingBaseUrl}}/internal/v1/analytics/snapshot",
+              "host": [
+                "{{reportingBaseUrl}}"
+              ],
+              "path": [
+                "internal",
+                "v1",
+                "analytics",
+                "snapshot"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Reporting rejects another caller",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                  "pm.test('CALLER_NOT_ALLOWED, from this service', () => {",
+                  "  const error = pm.response.json().error;",
+                  "  pm.expect(error.code).to.eql('CALLER_NOT_ALLOWED');",
+                  "  pm.expect(error.service).to.eql('discord-dms-service');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Service-Name",
+                "value": "gateway-service"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{warehouseExportToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{reportingBaseUrl}}/internal/v1/analytics/snapshot",
+              "host": [
+                "{{reportingBaseUrl}}"
+              ],
+              "path": [
+                "internal",
+                "v1",
+                "analytics",
+                "snapshot"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Reporting rejects a query (no pages or deltas)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+                  "pm.test('INVALID_QUERY, from this service', () => {",
+                  "  const error = pm.response.json().error;",
+                  "  pm.expect(error.code).to.eql('INVALID_QUERY');",
+                  "  pm.expect(error.service).to.eql('discord-dms-service');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Service-Name",
+                "value": "warehouse-etl"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{warehouseExportToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{reportingBaseUrl}}/internal/v1/analytics/snapshot?since=2026-01-01",
+              "host": [
+                "{{reportingBaseUrl}}"
+              ],
+              "path": [
+                "internal",
+                "v1",
+                "analytics",
+                "snapshot"
+              ],
+              "query": [
+                {
+                  "key": "since",
+                  "value": "2026-01-01"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Read version 1 reporting snapshot",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Never cached', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'));",
+                  "const body = pm.response.json();",
+                  "pm.test('Version 1 reporting envelope', () => {",
+                  "  pm.expect(body).to.have.all.keys('schemaVersion', 'source', 'capturedAt', 'datasets');",
+                  "  pm.expect(body.schemaVersion).to.eql(1);",
+                  "  pm.expect(body.source).to.eql('discord-dms-service');",
+                  "  pm.expect(Number.isNaN(Date.parse(body.capturedAt))).to.eql(false);",
+                  "  pm.expect(body.datasets.map(d => d.name)).to.eql([\"channels\", \"channel-days\"]);",
+                  "  body.datasets.forEach(d => {",
+                  "    pm.expect(d).to.have.all.keys('name', 'records');",
+                  "    pm.expect(d.records).to.be.an('array');",
+                  "    pm.expect(new Set(d.records.map(r => r.id)).size).to.eql(d.records.length);",
+                  "    d.records.forEach(r => pm.expect(r).to.have.all.keys('id', 'data'));",
+                  "  });",
+                  "});",
+                  "pm.test('channels and channel-days: exactly the reporting allowlist, typed', () => {",
+                  "  const [channels, days] = body.datasets.map(d => d.records);",
+                  "  const channelIds = new Set();",
+                  "  channels.forEach(({ id, data }) => {",
+                  "    pm.expect(data).to.have.all.keys('sessionId', 'channel', 'readOnly', 'messageCount');",
+                  "    pm.expect(data.sessionId).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);",
+                  "    pm.expect(data.channel).to.match(/^#[a-z0-9][a-z0-9-]{1,31}$/);",
+                  "    pm.expect(id).to.eql(data.sessionId + ':' + data.channel.slice(1));",
+                  "    pm.expect(data.readOnly).to.be.a('boolean');",
+                  "    pm.expect(Number.isInteger(data.messageCount) && data.messageCount >= 0).to.eql(true);",
+                  "    channelIds.add(id);",
+                  "  });",
+                  "  days.forEach(({ id, data }) => {",
+                  "    pm.expect(data).to.have.all.keys('sessionId', 'channel', 'day', 'messages', 'playerMessages',",
+                  "      'systemMessages', 'distinctSenders');",
+                  "    pm.expect(data.day).to.match(/^\\d{4}-\\d{2}-\\d{2}$/);",
+                  "    const channelId = data.sessionId + ':' + data.channel.slice(1);",
+                  "    pm.expect(id).to.eql(channelId + ':' + data.day);",
+                  "    pm.expect(channelIds.has(channelId), 'its channel is in the same snapshot').to.eql(true);",
+                  "    pm.expect(data.messages).to.eql(data.playerMessages + data.systemMessages);",
+                  "    pm.expect(data.messages).to.be.above(0);",
+                  "    pm.expect(data.distinctSenders).to.be.within(1, data.messages);",
+                  "  });",
+                  "});",
+                  "pm.test('No message text, names or sender ids leave the service', () => {",
+                  "  const text = pm.response.text();",
+                  "  ['content', 'senderId', 'senderName', 'messageId'].forEach(f => pm.expect(text).to.not.include('\"' + f + '\"'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Service-Name",
+                "value": "warehouse-etl"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{warehouseExportToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{reportingBaseUrl}}/internal/v1/analytics/snapshot",
+              "host": [
+                "{{reportingBaseUrl}}"
+              ],
+              "path": [
+                "internal",
+                "v1",
+                "analytics",
+                "snapshot"
+              ]
+            }
+          }
         }
       ]
     }
