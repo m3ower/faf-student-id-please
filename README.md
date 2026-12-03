@@ -254,95 +254,12 @@ transports messages and does not determine whether the information is true.
 
 ## Architecture diagram
 
-Editable source: [Lab 5 architecture diagram](docs/architecture.mmd). The diagram
+Editable overview: [Mermaid diagram](docs/architecture.mmd). The diagram
 includes the Warehouse, ETL, and optional owned cache, HA, and dossier paths.
 All eight business-delivery groups now select gRPC in the coordinated catalog.
 See [release provenance and publication gates](deployment/releases.json).
 
-```mermaid
-flowchart TB
-    Client["Browser / API client"]
-
-    subgraph Platform["Docker Compose — private service network"]
-        Gateway["API Gateway<br/>JWT verification · verified player identity<br/>Public HTTP entry: localhost:8090"]
-        Broker["Custom Message Broker<br/>Durable queues and dead letters<br/>Load-aware selection · circuit breakers · deadlines"]
-        Discovery["Service Discovery<br/>Instance addresses · subscriptions · readiness"]
-
-        subgraph Domain["Domain services — replica-capable"]
-        subgraph RPC["Core domain services"]
-                Player["Player"]
-                Session["Session"]
-                Applicant["Applicant"]
-                Record["University Record"]
-                Credential["Credential<br/>Java / Spring Boot"]
-                Rules["Server Rules<br/>Go / Fiber"]
-            end
-        subgraph HTTP["Moderation and real-time messaging"]
-                Moderation["Moderation"]
-                DMs["Discord DMs"]
-            end
-        end
-
-        subgraph Data["Persistent service-owned storage"]
-            PlayerDB[("Player PostgreSQL")]
-            SessionDB[("Session PostgreSQL")]
-            ApplicantDB[("Applicant PostgreSQL")]
-            RecordDB[("University Record PostgreSQL")]
-            ModerationDB[("Moderation PostgreSQL")]
-            Redis[("DMs Redis / AOF")]
-            subgraph OwnedPG["One PostgreSQL instance — separate databases"]
-                CredentialDB[("credential_db")]
-                RulesDB[("rules_db")]
-            end
-        end
-    end
-
-    Client <-->|"HTTP REST + client JWT"| Gateway
-    Gateway <-->|"HTTP public queues / results<br/>SSE relay and WebSocket negotiation"| Broker
-    Broker <-->|"HTTP public REST / responses<br/>Session SSE relay"| Domain
-
-    Broker <-->|"gRPC Publish / GetResult and Deliver"| Player
-    Broker <-->|"gRPC Publish / GetResult and Deliver"| Session
-    Broker <-->|"gRPC Publish / GetResult and Deliver"| Applicant
-    Broker <-->|"gRPC Publish / GetResult and Deliver"| Record
-    Broker <-->|"gRPC Publish / GetResult and Deliver"| Credential
-    Broker <-->|"gRPC Publish / GetResult and Deliver"| Rules
-    Moderation <-->|"gRPC Publish / GetResult and Deliver"| Broker
-    DMs <-->|"gRPC Publish / GetResult and Deliver"| Broker
-
-    Domain -.->|"HTTP startup registration + subscriptions"| Discovery
-    Discovery -.->|"HTTP readiness polls"| Domain
-    Broker -.->|"HTTP ready-subscriber lookup"| Discovery
-    Broker -.->|"Standard gRPC consumer health"| RPC
-    Broker -.->|"Bounded live load sampling"| Domain
-    Prometheus["Prometheus<br/>Private metrics collection"] -->|"Scrape metrics"| Broker
-    Grafana["Grafana<br/>localhost:3000"] -->|"Query"| Prometheus
-
-    Player -->|"SQL"| PlayerDB
-    Session -->|"SQL"| SessionDB
-    Applicant -->|"SQL"| ApplicantDB
-    Record -->|"SQL"| RecordDB
-    Credential -->|"SQL"| CredentialDB
-    Rules -->|"SQL"| RulesDB
-    Moderation -->|"SQL"| ModerationDB
-    DMs -->|"Redis protocol"| Redis
-    Client <-->|"Direct WebSocket after negotiation"| DMs
-
-    ETL["Warehouse ETL job"] -->|"Authenticated HTTP snapshots"| Domain
-    ETL -->|"Atomic load"| Warehouse[("PostgreSQL Warehouse / nine views")]
-    Credential -->|"Optional shared cache / consistent hashing"| CredentialCache[("Credential Redis cache shards")]
-    Rules -->|"Optional shared cache / consistent hashing"| RulesCache[("Rules Redis cache shards")]
-    Credential -.->|"Optional HA deployment"| CredentialHA["Credential PostgreSQL primary + two streaming standbys"]
-    Rules -.->|"Optional HA deployment"| RulesHA["Rules PostgreSQL primary + two streaming standbys"]
-    Broker -.->|"Optional dossier 2PC or saga coordination"| Credential
-    Broker -.->|"Optional dossier 2PC or saga coordination"| Applicant
-    Broker -.->|"Optional dossier 2PC or saga coordination"| Record
-
-    classDef infrastructure fill:#e8efff,stroke:#385a91,color:#172b4d
-    classDef service fill:#eaf6ed,stroke:#42754c,color:#173c20
-    class Gateway,Broker,Discovery,Prometheus,Grafana infrastructure
-    class Player,Session,Applicant,Record,Credential,Rules,Moderation,DMs service
-```
+![Student ID, Please Docker Compose architecture for Lab 5](archdiagram.png)
 
 Solid connections carry application/data traffic; dashed connections carry
 registration, lookup or health control-plane traffic. Session SSE returns
@@ -1965,8 +1882,7 @@ are retained as history, not current runtime behavior.
 │       ├── moderation.proto
 │       └── session.proto
 ├── docs/
-│   ├── architecture.mmd
-│   └── architecture.png
+│   └── architecture.mmd
 ├── services/
 │   ├── player-service/              (submodule, private, Java)
 │   ├── session-service/             (submodule, private, Go)
