@@ -88,3 +88,37 @@ Player and Session's public core, Gateway boundaries, and private reporting.
 Wait for both services to be healthy through Gateway before running the
 collections. Optional lifecycle and log-export folders have separate
 prerequisites and were outside this Newman run.
+
+## Lab 5 Moderation and Discord DMs reporting
+
+The Moderation and Discord DMs collections have the same optional **Lab 5 -
+Private Warehouse reporting** folder. Run it on its own from a runner with
+access to the private Compose network:
+
+| Collection | `reportingBaseUrl` inside Compose | Private `warehouseExportToken` value |
+| --- | --- | --- |
+| Moderation | `http://moderation-service:8080` | `MODERATION_WAREHOUSE_EXPORT_TOKEN` |
+| Discord DMs | `http://discord-dms-service:8080` (the private REST port, never the WebSocket port) | `DMS_WAREHOUSE_EXPORT_TOKEN` |
+
+For the combined collection, use the `moderation_` or `discord_dms_` prefix.
+
+**What the folder checks:**
+- **Refusals:** a missing bearer (401 `UNAUTHENTICATED`), another caller (403 `CALLER_NOT_ALLOWED`) and a query string (400 `INVALID_QUERY`).
+- **The snapshot:** it reads the version 1 snapshot and checks `Cache-Control: no-store`.
+- **Moderation:** the `decisions` allowlist and types.
+- **DMs:**
+  - the `channels` and `channel-days` allowlists;
+  - their `<sessionId>:<channel>[:<day>]` ids;
+  - that every channel-day belongs to a channel in the same snapshot;
+  - `messages = playerMessages + systemMessages`.
+- **Privacy:** that no reason text, applicant, rule code, message text, name or sender id is exported.
+
+An empty dataset is a valid snapshot. Run a shift and its decisions first to have rows to inspect.
+
+**Verified with Newman:** 44 of 44 assertions, run 2026-12-03 with the four requests of each folder.
+- **Moderation:** `lab3-0.13.2`, the published image's own application on a local JDK, with a throwaway PostgreSQL. Its `decisions` rows were synthetic rows in that disposable database, because real decisions need the full Session, Applicant, Credential and Rules chain.
+- **DMs:** built from its `lab3-0.13.0` release revision, with a throwaway Redis. Channels and messages came from its real `ShiftStarted` and `DecisionRecorded` callbacks.
+- **Empty and populated:** each folder passed against empty datasets and against populated ones.
+- **Negative control:** with a wrong reporting credential the checks fail as they should.
+- **Secrets:** no credential appeared in either service's log.
+- **Not run:** the folders were not run inside the shared Compose deployment, because Docker was unavailable on the verifying machine.
