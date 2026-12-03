@@ -1,0 +1,53 @@
+name: moderation dms replication
+# Real-container acceptance of docker-compose.replication.yml: published Moderation and DMs
+# images, three PostgreSQL nodes with the failover monitor, three Redis nodes with three
+# Sentinels, two crashed primaries per service. Every credential is generated inside the
+# run; nothing is published and no repository secret is used.
+on:
+  pull_request:
+    branches: [dev, main]
+    paths:
+      - 'docker-compose.yml'
+      - 'docker-compose.owned-broker.yml'
+      - 'docker-compose.replication.yml'
+      - 'docker/moderation-db/**'
+      - 'docker/dms-redis/**'
+      - 'scripts/verify_moderation_dms_replication.py'
+      - 'tests/test_moderation_dms_replication.py'
+      - '.github/workflows/moderation-dms-replication.yml'
+  workflow_dispatch:
+    inputs:
+      moderation_version:
+        description: Moderation image tag
+        default: lab3-0.13.2
+      dms_version:
+        description: Discord DMs image tag
+        default: lab3-0.13.0
+permissions:
+  contents: read
+jobs:
+  replication-failover:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Unit checks
+        run: python3 -m unittest tests.test_moderation_dms_replication -v
+      - name: Crash primaries under the real services
+        env:
+          MODERATION_VERSION_INPUT: ${{ inputs.moderation_version || 'lab3-0.13.2' }}
+          DMS_VERSION_INPUT: ${{ inputs.dms_version || 'lab3-0.13.0' }}
+        run: |
+          docker compose version
+          python3 scripts/verify_moderation_dms_replication.py \
+            --moderation-version "$MODERATION_VERSION_INPUT" --dms-version "$DMS_VERSION_INPUT" \
+            --evidence replication-evidence.json
+      - name: Keep the sanitized evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: moderation-dms-replication-evidence
+          path: replication-evidence.json
+          if-no-files-found: warn
