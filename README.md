@@ -254,8 +254,8 @@ transports messages and does not determine whether the information is true.
 
 ## Architecture diagram
 
-Editable source: [docs/architecture.mmd](docs/architecture.mmd). This shows the
-coordinated Lab 4 source/configuration, not proof that all releases are deployed.
+Editable source: [Lab 5 architecture diagram](docs/architecture.mmd). The diagram
+includes the Warehouse, ETL, and optional owned cache, HA, and dossier paths.
 All eight business-delivery groups now select gRPC in the coordinated catalog.
 See [release provenance and publication gates](deployment/releases.json).
 
@@ -327,6 +327,16 @@ flowchart TB
     Moderation -->|"SQL"| ModerationDB
     DMs -->|"Redis protocol"| Redis
     Client <-->|"Direct WebSocket after negotiation"| DMs
+
+    ETL["Warehouse ETL job"] -->|"Authenticated HTTP snapshots"| Domain
+    ETL -->|"Atomic load"| Warehouse[("PostgreSQL Warehouse / nine views")]
+    Credential -->|"Optional shared cache / consistent hashing"| CredentialCache[("Credential Redis cache shards")]
+    Rules -->|"Optional shared cache / consistent hashing"| RulesCache[("Rules Redis cache shards")]
+    Credential -.->|"Optional HA deployment"| CredentialHA["Credential PostgreSQL primary + two streaming standbys"]
+    Rules -.->|"Optional HA deployment"| RulesHA["Rules PostgreSQL primary + two streaming standbys"]
+    Broker -.->|"Optional dossier 2PC or saga coordination"| Credential
+    Broker -.->|"Optional dossier 2PC or saga coordination"| Applicant
+    Broker -.->|"Optional dossier 2PC or saga coordination"| Record
 
     classDef infrastructure fill:#e8efff,stroke:#385a91,color:#172b4d
     classDef service fill:#eaf6ed,stroke:#42754c,color:#173c20
@@ -1672,16 +1682,17 @@ pins or prove a live deployment. Preserve the volume across container restarts.
 
 ## Docker Hub images
 
-Latest published tags were checked on 12 November 2026 using DockerHub digests
-and Linux amd64 OCI source labels. Gitlinks track those released source commits,
-not inaccessible/unpublished WIP.
+The Credential and Rules rows track their Grade 10 releases. The other rows
+record the Lab 4 inventory verified on 12 November 2026. See the
+[Lab 5 deployment selections](docs/lab5-release-pins.md) for current Lab 5 pins
+and the earlier populated Warehouse acceptance.
 [deployment/releases.json](deployment/releases.json) records all eleven full
 SHAs and digests. No application tests or container startup were run for this refresh.
 
-| Component | Latest verified published image | Storage |
+| Component | Published image inventory | Storage |
 | --- | --- | --- |
-| Credential | `cmmarin/student-id-credential-service:lab4-1.1.0` | PostgreSQL 17, credential_db |
-| Server Rules | `cmmarin/student-id-rules-service:lab4-1.1.0` | PostgreSQL 17, rules_db |
+| Credential | `cmmarin/student-id-credential-service:lab5-1.8.2` | PostgreSQL 17, credential_db |
+| Server Rules | `cmmarin/student-id-rules-service:lab5-1.6.3` | PostgreSQL 17, rules_db |
 | Player | `vasiok11/student-id-player-service:lab4-1.3.0-build.31` | Own PostgreSQL 16 |
 | Session | `vasiok11/student-id-session-service:lab4-1.3.0-build.37` | Own PostgreSQL 16 |
 | Applicant | `andreiisthebest/student-id-applicant-service:lab3-1.2.0` | Own PostgreSQL 16 |
@@ -1897,11 +1908,33 @@ instead of `/actuator/health`.
 [Credential's Grade 8 handoff](docs/credential-dossier-grade8-handoff.md) records
 its dossier-v1 implementation and the 61-check joint acceptance with real owner applications.
 
-Marin owns Credential (Java/Spring Boot) and Rules (Go/Fiber). Their published
-`lab4-1.1.0` releases, source SHAs and digests are recorded in the
-[release inventory](deployment/releases.json); gitlinks match their image labels.
+Marin owns Credential (Java/Spring Boot) and Rules (Go/Fiber). Their current
+images, immutable digests and source revisions are in the
+[release inventory](deployment/releases.json). See the
+[Credential README](https://github.com/CmMarin/student-id-credential-service/blob/main/README.md)
+and [Rules README](https://github.com/CmMarin/student-id-rules-service/blob/main/README.md)
+for private setup and optional deployment profiles.
 Each uses a separate database and user on PostgreSQL 17, persisted through the
 existing `postgres-data` volume.
+
+For public CRUD, import the [Credential collection](postman/credential-service.postman_collection.json)
+or [Rules collection](postman/server-rules-service.postman_collection.json). Use
+`http://localhost:8090` and a valid `accessToken` in a private Postman environment.
+Run the Warehouse folders separately from a client on the private service network.
+
+| Interface | Request | Response |
+| --- | --- | --- |
+| Credential reporting | Private `GET /internal/v1/analytics/snapshot`, reporting bearer token and `X-Service-Name: warehouse-etl` | `schemaVersion`, `source`, `capturedAt`, and `credential-inventory` records with `credentialType`, `documentCount`, `issuedDateCount`, `expiryDateCount` |
+| Rules reporting | Same private path with the Rules reporting token | Same envelope with `rules` records exposing `type`, `severity`, `active` |
+| Rules evaluation | Broker `operation.rules.evaluate.v1` with `sessionId` and `applicantId` | `applicantId`, `rulesetVersion`, `violations` and `recommendedAction` |
+| Credential dossier saga | Broker `operation.credential.dossierSaga.<command>.v1` for `snapshot`, `apply`, `status`, `compensate`, `acknowledge` and `release` | [Versioned request and receipt DTOs](contracts/dossier/saga-v1.json) |
+
+The Warehouse overlay uses distinct `WAREHOUSE_CREDENTIAL_EXPORT_TOKEN` and
+`WAREHOUSE_RULES_EXPORT_TOKEN` values from a private environment. For either
+owned service, the private HA deployment has a primary and two streaming
+standbys with operator-triggered failover. Separate Redis nodes provide optional
+consistent-hash cache sharding. Dossier activation requires the matching Broker
+and peer configurations in the shared [saga handoff](docs/dossier-saga.md).
 
 The Lab 4 overlay enables private gRPC consumers on 9080/9081 and publishers
 to Broker 9093. Public CRUD stays HTTP through Gateway. Authentication, verified

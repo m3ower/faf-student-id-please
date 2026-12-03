@@ -1,9 +1,19 @@
 # Published Lab 5 deployment selections
 
+## Current Credential and Rules releases
+
+Verified on 2026-12-03. The current owned Compose and environment examples use these pins.
+The earlier acceptance evidence below records the versions used for that run.
+
+| Service | Image | Digest | Source revision |
+| --- | --- | --- | --- |
+| credential-service | `cmmarin/student-id-credential-service:lab5-1.8.2` | `sha256:626ac5e45331ef1bcf5ca58a5dbe8add9e81f85b26c0bf49391f870baf8ede33` | `107a3ed3bb9fc360e936cc6aa12139ce981ce3ff` |
+| rules-service | `cmmarin/student-id-rules-service:lab5-1.6.3` | `sha256:80a97ed246a6a7187efca3ba10762c95aba25ec4ea2b76cedaeb6f11dd76b48f` | `fc4ab54e9b723c7b566f8297b47758100e41c59a` |
+
+## Earlier populated Warehouse release pins
+
 Verified on 2026-11-26 against public DockerHub tags and OCI revision labels.
-The CPR gitlinks select the corresponding released source commits, including
-repositories whose private source is inaccessible to this account. Those
-inaccessible private checkouts were not initialized or modified.
+The following table records the original release selection for the populated Warehouse acceptance.
 
 | Service | Published image tag | Source revision |
 | --- | --- | --- |

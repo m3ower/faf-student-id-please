@@ -66,6 +66,16 @@ flowchart TB
     DMs -->|"Redis protocol"| Redis
     Client <-->|"Direct WebSocket after negotiation"| DMs
 
+    ETL["Warehouse ETL job"] -->|"Authenticated HTTP snapshots"| Domain
+    ETL -->|"Atomic load"| Warehouse[("PostgreSQL Warehouse / nine views")]
+    Credential -->|"Optional shared cache / consistent hashing"| CredentialCache[("Credential Redis cache shards")]
+    Rules -->|"Optional shared cache / consistent hashing"| RulesCache[("Rules Redis cache shards")]
+    Credential -.->|"Optional HA deployment"| CredentialHA["Credential PostgreSQL primary + two streaming standbys"]
+    Rules -.->|"Optional HA deployment"| RulesHA["Rules PostgreSQL primary + two streaming standbys"]
+    Broker -.->|"Optional dossier 2PC or saga coordination"| Credential
+    Broker -.->|"Optional dossier 2PC or saga coordination"| Applicant
+    Broker -.->|"Optional dossier 2PC or saga coordination"| Record
+
     classDef infrastructure fill:#e8efff,stroke:#385a91,color:#172b4d
     classDef service fill:#eaf6ed,stroke:#42754c,color:#173c20
     class Gateway,Broker,Discovery,Prometheus,Grafana infrastructure
