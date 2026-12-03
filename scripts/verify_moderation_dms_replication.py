@@ -178,11 +178,22 @@ class Run:
         self.policy += 1
         return pair
 
-    def write_policy(self, pair):
+    @staticmethod
+    def outcome(status, body):
+        """A status with its contract error code, e.g. "503 DATABASE_UNAVAILABLE"; never a message."""
+        error = body.get("error") if isinstance(body, dict) else None
+        code = error.get("code") if isinstance(error, dict) else None
+        return f"{status} {code}" if code else str(status)
+
+    def write_policy(self, pair, outcomes=None):
         expected, actual = pair
-        return self.http(MOD_PORT, "POST", "/api/v1/penalty-policies",
-                         {"expectedAction": expected, "actualAction": actual, "penalty": 10 + self.policy,
-                          "description": "replication acceptance"}, {"X-Player-Id": self.admin})[0]
+        status, body = self.http(MOD_PORT, "POST", "/api/v1/penalty-policies",
+                                 {"expectedAction": expected, "actualAction": actual, "penalty": 10 + self.policy,
+                                  "description": "replication acceptance"}, {"X-Player-Id": self.admin})
+        if outcomes is not None:
+            key = self.outcome(status, body)
+            outcomes[key] = outcomes.get(key, 0) + 1
+        return status
 
     def write_through_failover(self, timeout=120):
         """The same natural key until it is stored: 201, or 409 when an attempt that
@@ -190,8 +201,9 @@ class Run:
         pair = self.next_pair()
         started, statuses = time.monotonic(), {}
         while time.monotonic() - started < timeout:
-            status = self.write_policy(pair)
-            statuses[str(status)] = statuses.get(str(status), 0) + 1
+            attempt = time.monotonic()
+            status = self.write_policy(pair, statuses)
+            self.slowest = max(getattr(self, "slowest", 0), round(time.monotonic() - attempt, 1))
             if status in (201, 409):
                 return round(time.monotonic() - started, 1), statuses
             time.sleep(0.5)
@@ -219,14 +231,16 @@ class Run:
             others = [n for n in PG_NODES if n != old]
             self.compose("kill", old)
             down = self.compose("ps", "--status", "running", "--services", check=False).stdout.split()
+            self.slowest = 0
             seconds, statuses = self.write_through_failover()
             written += 1 if seconds is not None else 0
             new = self.until(self.pg_primary, 60)
-            safe = set(statuses) <= {"201", "409", "503"}
+            safe = all(k.split()[0] in ("201", "409", "503") for k in statuses)
             kept = new and self.policies_on(new) >= written
             self.record(f"moderation: failover {round_no} promotes a replica and writes resume",
                         old not in down and seconds is not None and new in others and safe and kept,
-                        crashed=old, promoted=new, secondsUntilWriteStored=seconds, statuses=statuses)
+                        crashed=old, promoted=new, secondsUntilWriteStored=seconds, statuses=statuses,
+                        slowestAttemptSeconds=getattr(self, "slowest", None))
             follower = [n for n in others if n != new][0]
             follows = self.until(lambda: self.streaming(new) >= 1 and self.pg_role(follower) == "replica", 60)
             self.record(f"moderation: failover {round_no} re-points the other replica", follows, replica=follower)
@@ -252,6 +266,19 @@ class Run:
         lines = r.stdout.split() if r.returncode == 0 else []
         return lines[0] if lines else None
 
+    def sentinel_view(self):
+        """Each Sentinel's view of the master: flags, the replicas and Sentinels it knows of."""
+        view = {}
+        for sentinel in SENTINELS:
+            r = self.compose("exec", "-T", sentinel, "sh", "-c",
+                             'REDISCLI_AUTH="$SENTINEL_PASSWORD" redis-cli --no-auth-warning -p 26379 '
+                             "SENTINEL master dms-redis", check=False, timeout=30)
+            lines = r.stdout.split() if r.returncode == 0 else []
+            fields = dict(zip(lines[0::2], lines[1::2]))
+            view[sentinel] = {k: fields.get(k) for k in ("ip", "flags", "num-slaves", "num-other-sentinels",
+                                                        "quorum", "failover-state")}
+        return view
+
     def agreed_master(self):
         masters = {self.sentinel_master(s) for s in SENTINELS}
         return masters.pop() if len(masters) == 1 and None not in masters else None
@@ -269,7 +296,7 @@ class Run:
         status, body = self.http(DMS_PORT, "POST", "/internal/v1/chat/shift-started", envelope,
                                  {"Authorization": "Bearer " + self.env["DMS_INTERNAL_TOKEN"],
                                   "X-Service-Name": "session-service"})
-        return status, (body or {}).get("status"), event_id, session
+        return status, (body or {}).get("status"), event_id, session, self.outcome(status, body)
 
     def has_session(self, node, session):
         return self.redis(node, "EXISTS", "dms:channels:" + session) == "1"
@@ -280,12 +307,14 @@ class Run:
         self.compose("up", "-d", "--no-deps", "dms-redis-2", "dms-redis-3", *SENTINELS)
         two = self.until(lambda: self.replication_info("dms-redis").get("connected_slaves") == "2", 120)
         agreed = self.until(lambda: self.agreed_master() == "dms-redis", 120)
+        known = self.until(lambda: all(v.get("num-other-sentinels") == "2" and v.get("num-slaves") == "2"
+                                       for v in self.sentinel_view().values()), 60)
         self.record("dms: one master replicates to two replicas and three Sentinels agree on it",
-                    two and agreed, master=self.agreed_master())
+                    two and agreed and known, master=self.agreed_master(), sentinels=self.sentinel_view())
 
         self.compose("up", "-d", "--no-deps", "discord-dms-service")
         ready = self.until(lambda: self.http(DMS_PORT, "GET", "/health/ready")[0] == 200, 180, 1)
-        status, outcome, first_event, first_session = self.shift_started()
+        status, outcome, first_event, first_session, _ = self.shift_started()
         copies = self.until(lambda: all(self.has_session(n, first_session) for n in REDIS_NODES[1:]), 30)
         self.record("dms: a write through the service reaches both replicas",
                     ready and status == 200 and outcome == "PROCESSED" and copies, status=status, outcome=outcome)
@@ -296,8 +325,8 @@ class Run:
             self.compose("kill", old)
             started, statuses, stored = time.monotonic(), {}, None
             while time.monotonic() - started < 90:
-                status, outcome, _, session = self.shift_started()
-                statuses[str(status)] = statuses.get(str(status), 0) + 1
+                status, outcome, _, session, key = self.shift_started()
+                statuses[key] = statuses.get(key, 0) + 1
                 if status == 200 and outcome == "PROCESSED":
                     stored = session
                     break
@@ -308,9 +337,9 @@ class Run:
             repeat = self.shift_started(first_event, first_session)
             self.record(f"dms: failover {round_no} elects a replica and writes resume",
                         stored and new and repeat[0] == 200 and repeat[1] == "DUPLICATE"
-                        and set(statuses) <= {"200", "503"},
+                        and all(k.split()[0] in ("200", "503") for k in statuses),
                         crashed=old, elected=new, secondsUntilWriteStored=seconds, statuses=statuses,
-                        repeatOfFirstEvent=repeat[1])
+                        repeatOfFirstEvent=repeat[1], sentinels=self.sentinel_view())
 
             self.compose("start", old)
             rejoined = self.until(lambda: (lambda i: i.get("role") == "slave" and i.get("master_host") == new
@@ -333,6 +362,16 @@ class Run:
                 out[ref] = {"digests": json.loads(digests), "revision": revision if revision != "<no value>" else None}
         return out
 
+    def diagnostics(self, path):
+        """Log tails of the replication services, every generated credential redacted."""
+        services = ["moderation-service", "moderation-db-failover", *PG_NODES, "discord-dms-service",
+                    *REDIS_NODES, *SENTINELS]
+        logs = self.compose("logs", "--no-color", "--tail", "250", *services, check=False, timeout=120)
+        text = logs.stdout + logs.stderr
+        for value in secret_values(self.env):
+            text = text.replace(value, "[redacted]")
+        Path(path).write_text(text, encoding="utf-8")
+
     def secret_scan(self):
         logs = self.compose("logs", "--no-color", check=False, timeout=120)
         text = logs.stdout + logs.stderr
@@ -346,6 +385,8 @@ def main():
     parser.add_argument("--moderation-version", default="lab3-0.13.2")
     parser.add_argument("--dms-version", default="lab3-0.13.0")
     parser.add_argument("--evidence", default="replication-evidence.json")
+    parser.add_argument("--diagnostics", default="replication-diagnostics.log",
+                        help="written when a check fails: redacted log tails")
     parser.add_argument("--keep", action="store_true", help="leave the project running for inspection")
     args = parser.parse_args()
 
@@ -367,6 +408,8 @@ def main():
                         "seconds": round(time.monotonic() - started), "composeFiles": FILES,
                         "images": run.images(), "checks": run.checks,
                         "passed": sum(c["passed"] for c in run.checks), "total": len(run.checks)}
+            if not all(c["passed"] for c in run.checks):
+                run.diagnostics(args.diagnostics)
             if not args.keep:
                 run.compose("down", "-v", "--remove-orphans", check=False, timeout=300)
             Path(args.evidence).write_text(json.dumps(evidence, indent=2), encoding="utf-8")
