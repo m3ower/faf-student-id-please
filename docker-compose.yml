@@ -53,7 +53,7 @@ services:
       retries: 10
 
   credential-service: &credential
-    image: ${CREDENTIAL_IMAGE:-cmmarin/student-id-credential-service:lab5-1.7.3@sha256:7db57ce43ef93a209f182a505c2cf48f00c9ead9d6111cdc54dbc2bc2314a5e4}
+    image: ${CREDENTIAL_IMAGE:-cmmarin/student-id-credential-service:lab5-1.8.2@sha256:626ac5e45331ef1bcf5ca58a5dbe8add9e81f85b26c0bf49391f870baf8ede33}
     environment: &credential-env
       <<: *registration
       SERVICE_ADVERTISE_URL: http://credential-service:8080
@@ -76,7 +76,7 @@ services:
       SERVICE_ADVERTISE_URL: http://credential-service-2:8080
 
   rules-service: &rules
-    image: ${RULES_IMAGE:-cmmarin/student-id-rules-service:lab5-1.6.2@sha256:6ea60d1197f7cfc2cae5b9250c0e68de578d7f396cf031c93f3c83b2307e61b6}
+    image: ${RULES_IMAGE:-cmmarin/student-id-rules-service:lab5-1.6.3@sha256:80a97ed246a6a7187efca3ba10762c95aba25ec4ea2b76cedaeb6f11dd76b48f}
     environment: &rules-env
       <<: *registration
       SERVICE_ADVERTISE_URL: http://rules-service:8081

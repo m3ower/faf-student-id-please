@@ -353,6 +353,16 @@
       "description": "Generated disposable redaction sentinel, never a real student ID."
     },
     {
+      "key": "credential_reportingBaseUrl",
+      "value": "http://credential-service:8080",
+      "type": "string"
+    },
+    {
+      "key": "credential_warehouseExportToken",
+      "value": "",
+      "type": "string"
+    },
+    {
       "key": "server_rules_accessToken",
       "value": "",
       "type": "string",
@@ -375,6 +385,16 @@
       "key": "server_rules_applicantId",
       "value": "",
       "description": "Real initialized applicant ID for this test session; set privately, never assume historical fixture IDs exist."
+    },
+    {
+      "key": "server_rules_reportingBaseUrl",
+      "value": "http://rules-service:8081",
+      "type": "string"
+    },
+    {
+      "key": "server_rules_warehouseExportToken",
+      "value": "",
+      "type": "string"
     },
     {
       "key": "moderation_sessionId",
@@ -5032,7 +5052,7 @@
     },
     {
       "name": "credential service",
-      "description": "Unreleased owned business HTTP candidate, not deployed or full-stack acceptance. Applicant reads require actual Session membership, Gateway target credentials and verified player identity. Generated credential provenance, fresh privileged Record validation and durable initialization/recovery are implemented locally as service-only operations, never exposed with public player credentials in this collection. Exact peer Gateway bindings, schema review and real multi-service integration remain pending. Set accessToken and real member sessionId privately; never commit service tokens. Existing published lab3 images predate these changes. Refreshed 2026-11-12 from shared dev bdf7190. Gateway boundary and separate operational log checks are included. Current private service source was not accessible during this review; public shared contracts do not establish runtime acceptance. See ../docs/lab4-configuration-review.md.",
+      "description": "Unreleased owned business HTTP candidate, not deployed or full-stack acceptance. Applicant reads require actual Session membership, Gateway target credentials and verified player identity. Generated credential provenance, fresh privileged Record validation and durable initialization/recovery are implemented locally as service-only operations, never exposed with public player credentials in this collection. Exact peer Gateway bindings, schema review and real multi-service integration remain pending. Set accessToken and real member sessionId privately; never commit service tokens. Existing published lab3 images predate these changes. Refreshed 2026-11-12 from shared dev bdf7190. Gateway boundary and separate operational log checks are included. Current private service source was not accessible during this review; public shared contracts do not establish runtime acceptance. See ../docs/lab4-configuration-review.md.\n\nLab 5: run public CRUD through Gateway. Run the private Warehouse folder separately from an authorized network client that can resolve reportingBaseUrl. Configure warehouseExportToken privately. Credential saga and private Rules evaluation use Broker gRPC and are documented in the CPR README.",
       "item": [
         {
           "name": "Lab 4 Task 3 - Gateway boundary",
@@ -5661,6 +5681,80 @@
               ]
             }
           ]
+        },
+        {
+          "name": "Lab 5 - Private Warehouse reporting",
+          "description": "Run separately from public CRUD. The client needs access to the service network. Supply the service-specific reporting token in a private environment.",
+          "item": [
+            {
+              "name": "Read analytics snapshot",
+              "request": {
+                "method": "GET",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{credential_warehouseExportToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "X-Service-Name",
+                    "value": "warehouse-etl"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{credential_reportingBaseUrl}}/internal/v1/analytics/snapshot",
+                  "host": [
+                    "{{credential_reportingBaseUrl}}"
+                  ],
+                  "path": [
+                    "internal",
+                    "v1",
+                    "analytics",
+                    "snapshot"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const __sharedKey = key => \"credential_\" + key;",
+                      "const __sharedCommon = new Set([\"baseUrl\", \"logDownloadToken\", \"logDownloadUrl\"]);",
+                      "const __sharedStores = {};",
+                      "['collectionVariables','variables','environment','globals'].forEach(store => {",
+                      "  __sharedStores[store] = {};",
+                      "  ['get','set','unset','has'].forEach(method => {",
+                      "    __sharedStores[store][method] = (key, ...args) => pm[store][method](__sharedCommon.has(key) ? key : __sharedKey(key), ...args);",
+                      "  });",
+                      "});",
+                      "pm.test(\"Warehouse snapshot is HTTP 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Snapshot matches the v1 reporting contract\", () => {",
+                      "  const snapshot = pm.response.json();",
+                      "  pm.expect(snapshot.schemaVersion).to.eql(1);",
+                      "  pm.expect(snapshot.source).to.eql(\"credential-service\");",
+                      "  pm.expect(snapshot.capturedAt).to.be.a(\"string\");",
+                      "  const dataset = snapshot.datasets.find(item => item.name === \"credential-inventory\");",
+                      "  pm.expect(dataset).to.be.an(\"object\");",
+                      "  pm.expect(dataset.records).to.be.an(\"array\");",
+                      "  dataset.records.forEach(row => pm.expect(row.data).to.have.all.keys(\"credentialType\", \"documentCount\", \"issuedDateCount\", \"expiryDateCount\"));",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
         }
       ],
       "auth": {
@@ -5696,7 +5790,7 @@
     },
     {
       "name": "server-rules service",
-      "description": "UNRELEASED owned business HTTP candidate; not a live full-stack acceptance claim. Current reads require actual Session membership and Gateway target-credential/verified-player support. The old caller-facts evaluation is retired with 410 CALLER_FACTS_RETIRED; the service-only ID evaluation is invoked by Moderation using its own service identity, never public player tokens or service credentials in this collection. Credential generation/provenance and Rules authoritative HTTP consumers are implemented locally, but peer schema review, exact Gateway bindings and live integration remain pending. Published lab3 images predate these changes. Refreshed 2026-11-12 from shared dev bdf7190. Gateway boundary and separate operational log checks are included. Current private service source was not accessible during this review; public shared contracts do not establish runtime acceptance. See ../docs/lab4-configuration-review.md.",
+      "description": "UNRELEASED owned business HTTP candidate; not a live full-stack acceptance claim. Current reads require actual Session membership and Gateway target-credential/verified-player support. The old caller-facts evaluation is retired with 410 CALLER_FACTS_RETIRED; the service-only ID evaluation is invoked by Moderation using its own service identity, never public player tokens or service credentials in this collection. Credential generation/provenance and Rules authoritative HTTP consumers are implemented locally, but peer schema review, exact Gateway bindings and live integration remain pending. Published lab3 images predate these changes. Refreshed 2026-11-12 from shared dev bdf7190. Gateway boundary and separate operational log checks are included. Current private service source was not accessible during this review; public shared contracts do not establish runtime acceptance. See ../docs/lab4-configuration-review.md.\n\nLab 5: run public CRUD through Gateway. Run the private Warehouse folder separately from an authorized network client that can resolve reportingBaseUrl. Configure warehouseExportToken privately. Credential saga and private Rules evaluation use Broker gRPC and are documented in the CPR README.",
       "item": [
         {
           "name": "Lab 4 Task 3 - Gateway boundary",
@@ -6296,6 +6390,80 @@
                       "});",
                       "pm.test('Invalid tail: HTTP 400', () => pm.response.to.have.status(400));",
                       "pm.test('Invalid query uses the operations contract', () => { const error = pm.response.json().error; pm.expect(error.code).to.eql('INVALID_LOG_QUERY'); pm.expect(error.service).to.eql('log-download-service'); pm.expect(error.traceId).to.eql(pm.response.headers.get('X-Trace-Id')); });"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Lab 5 - Private Warehouse reporting",
+          "description": "Run separately from public CRUD. The client needs access to the service network. Supply the service-specific reporting token in a private environment.",
+          "item": [
+            {
+              "name": "Read analytics snapshot",
+              "request": {
+                "method": "GET",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{server_rules_warehouseExportToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "X-Service-Name",
+                    "value": "warehouse-etl"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{server_rules_reportingBaseUrl}}/internal/v1/analytics/snapshot",
+                  "host": [
+                    "{{server_rules_reportingBaseUrl}}"
+                  ],
+                  "path": [
+                    "internal",
+                    "v1",
+                    "analytics",
+                    "snapshot"
+                  ]
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const __sharedKey = key => \"server_rules_\" + key;",
+                      "const __sharedCommon = new Set([\"baseUrl\", \"logDownloadToken\", \"logDownloadUrl\"]);",
+                      "const __sharedStores = {};",
+                      "['collectionVariables','variables','environment','globals'].forEach(store => {",
+                      "  __sharedStores[store] = {};",
+                      "  ['get','set','unset','has'].forEach(method => {",
+                      "    __sharedStores[store][method] = (key, ...args) => pm[store][method](__sharedCommon.has(key) ? key : __sharedKey(key), ...args);",
+                      "  });",
+                      "});",
+                      "pm.test(\"Warehouse snapshot is HTTP 200\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Snapshot matches the v1 reporting contract\", () => {",
+                      "  const snapshot = pm.response.json();",
+                      "  pm.expect(snapshot.schemaVersion).to.eql(1);",
+                      "  pm.expect(snapshot.source).to.eql(\"rules-service\");",
+                      "  pm.expect(snapshot.capturedAt).to.be.a(\"string\");",
+                      "  const dataset = snapshot.datasets.find(item => item.name === \"rules\");",
+                      "  pm.expect(dataset).to.be.an(\"object\");",
+                      "  pm.expect(dataset.records).to.be.an(\"array\");",
+                      "  dataset.records.forEach(row => pm.expect(row.data).to.have.all.keys(\"type\", \"severity\", \"active\"));",
+                      "});"
                     ]
                   }
                 }

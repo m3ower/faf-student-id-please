@@ -1,6 +1,6 @@
 {
   "verifiedOn": "2026-11-12",
-  "verification": "Public DockerHub tag digests and Linux amd64 OCI image source labels; no containers or tests were run for this refresh.",
+  "verification": "Historical inventory verified on 2026-11-12, with later per-service verification dates where listed. Public Docker Hub tag digests and Linux amd64 OCI revisions were checked.",
   "services": {
     "applicant-service": {
       "image": "andreiisthebest/student-id-applicant-service:lab3-1.2.0",
@@ -8,9 +8,10 @@
       "sourceCommit": "92e7b9f0f3d3be3e7bdb5854a7b943e920edc909"
     },
     "credential-service": {
-      "image": "cmmarin/student-id-credential-service:lab4-1.1.0",
-      "digest": "sha256:cc0ef68a3632768ef69c7c2d0d7a4cd36957709f46dec06c08d5cc970fb141fc",
-      "sourceCommit": "ec6016ed8dc3d0a9f936382fda7fcbbfdcfeafb2"
+      "image": "cmmarin/student-id-credential-service:lab5-1.8.2",
+      "digest": "sha256:626ac5e45331ef1bcf5ca58a5dbe8add9e81f85b26c0bf49391f870baf8ede33",
+      "sourceCommit": "107a3ed3bb9fc360e936cc6aa12139ce981ce3ff",
+      "verifiedOn": "2026-12-03"
     },
     "discord-dms-service": {
       "image": "meow3r/student-id-discord-dms-service:lab3-0.8.0",
@@ -40,9 +41,10 @@
       "sourceCommit": "343eac9d3dd117ba0b7c9286c6a18dcd94fbd835"
     },
     "rules-service": {
-      "image": "cmmarin/student-id-rules-service:lab4-1.1.0",
-      "digest": "sha256:e5efb983211ffdf74b75372af6a753368d07888108dc0a7397303ea7acfe53a1",
-      "sourceCommit": "8d1ed489bdb2f2e22cd9d72dc2db416dbd20c77f"
+      "image": "cmmarin/student-id-rules-service:lab5-1.6.3",
+      "digest": "sha256:80a97ed246a6a7187efca3ba10762c95aba25ec4ea2b76cedaeb6f11dd76b48f",
+      "sourceCommit": "fc4ab54e9b723c7b566f8297b47758100e41c59a",
+      "verifiedOn": "2026-12-03"
     },
     "service-discovery": {
       "image": "cmmarin/student-id-service-discovery:lab4-0.8.0",

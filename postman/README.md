@@ -89,6 +89,15 @@ Wait for both services to be healthy through Gateway before running the
 collections. Optional lifecycle and log-export folders have separate
 prerequisites and were outside this Newman run.
 
+## Lab 5 Credential and Rules
+
+The standalone Credential and Rules collections use Gateway at port 8090 for
+public CRUD. Set `accessToken` privately. Their separate Warehouse export
+folders target the internal services with `reportingBaseUrl` and the
+service-specific `warehouseExportToken`. Use a network-connected client for those
+folders. The public Gateway does not route the private reporting endpoints. When using
+the combined collection, use its service-prefixed reporting variables and run
+only the folders appropriate for the client network.
 ## Lab 5 Moderation and Discord DMs reporting
 
 The Moderation and Discord DMs collections have the same optional **Lab 5 -

@@ -127,7 +127,7 @@ services:
   # Credential/Rules: gRPC publishers and consumers. Requires the matching Broker
   # release with the identical reviewed per-group transport catalog.
   credential-service: &owned-credential
-    image: ${OWNED_CREDENTIAL_IMAGE:-cmmarin/student-id-credential-service:lab5-1.7.3@sha256:7db57ce43ef93a209f182a505c2cf48f00c9ead9d6111cdc54dbc2bc2314a5e4}
+    image: ${OWNED_CREDENTIAL_IMAGE:-cmmarin/student-id-credential-service:lab5-1.8.2@sha256:626ac5e45331ef1bcf5ca58a5dbe8add9e81f85b26c0bf49391f870baf8ede33}
     environment: &owned-credential-env
       BROKER_URL: http://message-broker:8093
       BROKER_SERVICE_TOKEN: ${CREDENTIAL_BROKER_SERVICE_TOKEN:?match credential-service in BROKER_CALLER_TOKENS_JSON}
@@ -149,7 +149,7 @@ services:
     environment: *owned-credential-env
 
   rules-service: &owned-rules
-    image: ${OWNED_RULES_IMAGE:-cmmarin/student-id-rules-service:lab5-1.6.2@sha256:6ea60d1197f7cfc2cae5b9250c0e68de578d7f396cf031c93f3c83b2307e61b6}
+    image: ${OWNED_RULES_IMAGE:-cmmarin/student-id-rules-service:lab5-1.6.3@sha256:80a97ed246a6a7187efca3ba10762c95aba25ec4ea2b76cedaeb6f11dd76b48f}
     environment: &owned-rules-env
       BROKER_URL: http://message-broker:8093
       BROKER_SERVICE_TOKEN: ${RULES_BROKER_SERVICE_TOKEN:?match rules-service in BROKER_CALLER_TOKENS_JSON}
