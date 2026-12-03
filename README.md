@@ -1,5 +1,11 @@
 # Student ID, please
 
+## Lab 5 Grade 10 handoff
+[Presentation walkthrough, Postman checks and Docker Hub releases](docs/lab5-presentation.md)
+cover the dossier saga and populated Warehouse. See the
+[Lab 5 architecture](docs/architecture-lab5.mmd) for ETL, Warehouse, Redis
+sharding and the optional PostgreSQL HA topology.
+
 [Lab 5 Grade 8 dossier protocol and Credential owner handoff](docs/dossier-2pc.md)
 is an opt-in candidate using real participant PostgreSQL preparation. Shared
 activation requires the actual Credential implementation and joint acceptance.
@@ -2080,5 +2086,34 @@ The executable [saga protocol](contracts/dossier/saga-v1.json) and
 [implementation handoff](docs/dossier-saga.md) define the additive Grade 9 path.
 Grade 8 releases and joint acceptance evidence remain preserved.
 
-[Grade 9 verification evidence](docs/dossier-grade9-evidence.json) separates owned
-checks from the pending four-real-application joint acceptance.
+[Grade 9 verification evidence](docs/dossier-grade9-evidence.json) records the
+four-real-application saga run and identifies the Discovery contract peer.
+
+### Lab 5 endpoints and DTOs
+
+| Endpoint | Authentication and result |
+| --- | --- |
+| `POST /internal/v1/dossiers/saga/v1` on Broker | Credential, Applicant or Record Broker caller bearer. Accepts a saga start DTO and returns `202` with a workflow status DTO. |
+| `GET /internal/v1/dossiers/saga/v1/{workflowId}` on Broker | Same caller grant. Returns the workflow status DTO with `200`, or `404` for an unknown workflow. |
+| `GET /internal/v1/analytics/snapshot` on each reporting service | Source-specific reporting bearer. Returns a complete versioned snapshot with `200`. |
+
+- **Saga start DTO.** `protocol: "dossier-saga-v1"`, `version: 1`,
+  UUIDs `workflowId`, `initializationId` and `applicantId`, and a future
+  UTC `deadlineAt` up to seven days ahead. Identical retries return the persisted workflow. Conflicting
+  workflow input returns `409`.
+- **Workflow status DTO (Broker 0.10.1).** The six start fields plus `state`,
+  `ready`, `participants` and nullable `lastError`. Participant progress runs
+  from `PENDING` through `SNAPSHOTTED`, `COMMITTED`, `ACKNOWLEDGED` and
+  `RELEASED`, or reaches `COMPENSATED`. Workflow states are `RUNNING`,
+  `COMPENSATING`, `SUCCEEDED`, `COMPENSATED` and `INTERVENTION`. Poll for
+  both `SUCCEEDED` and `ready=true`. Errors expose only sanitized
+  `participant`, `command`, `status` and `code`.
+- **Participant commands.** Credential, Record and Applicant receive
+  `snapshot`, `apply`, `status`, `compensate`, `acknowledge` and `release`
+  over authenticated Broker gRPC. Their identity, command and receipt DTOs are
+  in the [operation catalog](contracts/http/service-operations.json) and
+  [executable saga contract](contracts/dossier/saga-v1.json).
+- **Reporting snapshot DTO.** `schemaVersion: 1`, `source`, UTC
+  `capturedAt` and `datasets[]`. Each dataset has `name` and `records[]`
+  of `{id, data}`. See the [reporting field catalog](etl/sources.json) and
+  [ETL extraction rules](docs/warehouse-extraction.md).

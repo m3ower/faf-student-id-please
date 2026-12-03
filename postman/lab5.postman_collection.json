@@ -1,0 +1,155 @@
+{
+  "info": {
+    "name": "Student ID — Lab 5 saga and Warehouse",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "brokerUrl",
+      "value": "http://localhost:8093"
+    },
+    {
+      "key": "sourceUrl",
+      "value": ""
+    },
+    {
+      "key": "sagaCallerToken",
+      "value": ""
+    },
+    {
+      "key": "warehouseExportToken",
+      "value": ""
+    },
+    {
+      "key": "workflowId",
+      "value": ""
+    },
+    {
+      "key": "initializationId",
+      "value": ""
+    },
+    {
+      "key": "applicantId",
+      "value": ""
+    },
+    {
+      "key": "deadlineAt",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Start saga",
+      "request": {
+        "method": "POST",
+        "url": "{{brokerUrl}}/internal/v1/dossiers/saga/v1",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{sagaCallerToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"protocol\": \"dossier-saga-v1\",\n  \"version\": 1,\n  \"workflowId\": \"{{workflowId}}\",\n  \"initializationId\": \"{{initializationId}}\",\n  \"applicantId\": \"{{applicantId}}\",\n  \"deadlineAt\": \"{{deadlineAt}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 202', () => pm.response.to.have.status(202));",
+              "const data = pm.response.json();",
+              "pm.test('Workflow identity and sanitized status', () => {",
+              "  pm.expect(data.workflowId).to.eql(pm.variables.get('workflowId'));",
+              "  pm.expect(data.ready).to.be.a('boolean');",
+              "  pm.expect(data.participants).to.be.an('object');",
+              "  for (const key of ['snapshots', 'inputsJson', 'receipts', 'requests']) pm.expect(data).not.to.have.property(key);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read saga status",
+      "request": {
+        "method": "GET",
+        "url": "{{brokerUrl}}/internal/v1/dossiers/saga/v1/{{workflowId}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{sagaCallerToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "pm.test('Workflow identity and sanitized status', () => {",
+              "  pm.expect(data.workflowId).to.eql(pm.variables.get('workflowId'));",
+              "  pm.expect(data.ready).to.be.a('boolean');",
+              "  pm.expect(data.participants).to.be.an('object');",
+              "  for (const key of ['snapshots', 'inputsJson', 'receipts', 'requests']) pm.expect(data).not.to.have.property(key);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read a source reporting snapshot",
+      "request": {
+        "method": "GET",
+        "url": "{{sourceUrl}}/internal/v1/analytics/snapshot",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{warehouseExportToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Versioned reporting snapshot', () => {",
+              "  const data = pm.response.json();",
+              "  pm.expect(data.schemaVersion).to.eql(1);",
+              "  pm.expect(data.datasets).to.be.an('array').that.is.not.empty;",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
