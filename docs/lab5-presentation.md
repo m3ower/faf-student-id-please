@@ -5,8 +5,11 @@ Grade 8 (2PC) remains an independently documented deployment and test history.
 
 ## Postman walkthrough
 
-Import [the Lab 5 collection](../postman/lab5.postman_collection.json) for the
-saga control plane and reporting snapshot. Use the [shared business collection](../postman/Student-ID-Please-Lab-1.postman_collection.json)
+Import the [Applicant Lab 5 collection](../postman/applicant-lab5.postman_collection.json)
+and the [University Record Lab 5 collection](../postman/university-record-lab5.postman_collection.json).
+Each supports saga start and status with that service's Broker caller credential,
+plus its own reporting snapshot. Start each workflow once and use its ID to poll
+from either collection. Use the [shared business collection](../postman/Student-ID-Please-Lab-1.postman_collection.json)
 to create synthetic data through Gateway. The Lab 5 requests run on the private
 test network or through an authorized local tunnel. Fill tokens locally and
 never export a populated collection or environment.
@@ -16,8 +19,8 @@ never export a populated collection or environment.
    profile alone is insufficient. Use a fresh workflow UUID and a future UTC deadline.
 2. Start the saga with a permitted participant's Broker caller token. A 202
    confirms admission. Poll status until `state=SUCCEEDED` and `ready=true`.
-3. Select one real source and read its reporting snapshot with that source's
-   reporting token. Repeat for all eight. Use the
+3. Read Applicant and University Record snapshots with their respective
+   reporting tokens. For the complete eight-source check, use the
    [ETL instructions](warehouse-all-sources.md) to verify all nine typed views.
 4. In a disposable deployment, replay a batch ID and verify a real source outage
    preserves the last committed batch. For saga failure and restart semantics,

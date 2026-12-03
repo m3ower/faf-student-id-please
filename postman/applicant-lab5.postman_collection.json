@@ -1,7 +1,8 @@
 {
   "info": {
-    "name": "Student ID — Lab 5 saga and Warehouse",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    "name": "Student ID - Lab 5 Applicant",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Use the Applicant Broker caller token and its own Warehouse export token. Use a fresh workflow ID to start, or reuse the existing workflow ID to poll status."
   },
   "variable": [
     {
@@ -10,7 +11,7 @@
     },
     {
       "key": "sourceUrl",
-      "value": ""
+      "value": "http://applicant-service:8080"
     },
     {
       "key": "sagaCallerToken",
@@ -145,6 +146,8 @@
               "  const data = pm.response.json();",
               "  pm.expect(data.schemaVersion).to.eql(1);",
               "  pm.expect(data.datasets).to.be.an('array').that.is.not.empty;",
+              "  pm.expect(data.source).to.eql(\"applicant-service\");",
+              "  pm.expect(data.datasets.map(dataset => dataset.name)).to.have.members([\"applicants\"]);",
               "});"
             ]
           }
