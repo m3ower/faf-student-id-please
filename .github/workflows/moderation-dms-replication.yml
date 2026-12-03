@@ -23,6 +23,10 @@ on:
       dms_version:
         description: Discord DMs image tag
         default: lab3-0.13.0
+      diagnose_dms:
+        description: Dump DMs goroutines during the first failover (diagnostics only)
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -39,11 +43,12 @@ jobs:
         env:
           MODERATION_VERSION_INPUT: ${{ inputs.moderation_version || 'lab3-0.13.2' }}
           DMS_VERSION_INPUT: ${{ inputs.dms_version || 'lab3-0.13.0' }}
+          DIAGNOSE_DMS: ${{ inputs.diagnose_dms && '--diagnose-dms' || '' }}
         run: |
           docker compose version
           python3 scripts/verify_moderation_dms_replication.py \
             --moderation-version "$MODERATION_VERSION_INPUT" --dms-version "$DMS_VERSION_INPUT" \
-            --evidence replication-evidence.json
+            --evidence replication-evidence.json $DIAGNOSE_DMS
       - name: Keep the sanitized evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

@@ -323,8 +323,15 @@ class Run:
             old = self.agreed_master()
             others = [n for n in REDIS_NODES if n != old]
             self.compose("kill", old)
-            started, statuses, stored = time.monotonic(), {}, None
+            started, statuses, stored, dumped = time.monotonic(), {}, None, False
             while time.monotonic() - started < 90:
+                if self.args.diagnose_dms and not dumped and time.monotonic() - started > 25:
+                    # Still stalled: every goroutine's stack goes to the service's log (SIGQUIT
+                    # makes a Go process print them and exit). Diagnostics only.
+                    self.compose("kill", "-s", "QUIT", "discord-dms-service", check=False)
+                    dumped = True
+                    time.sleep(2)
+                    raise RuntimeError("DMs goroutines dumped for diagnosis")
                 status, outcome, _, session, key = self.shift_started()
                 statuses[key] = statuses.get(key, 0) + 1
                 if status == 200 and outcome == "PROCESSED":
@@ -366,7 +373,8 @@ class Run:
         """Log tails of the replication services, every generated credential redacted."""
         services = ["moderation-service", "moderation-db-failover", *PG_NODES, "discord-dms-service",
                     *REDIS_NODES, *SENTINELS]
-        logs = self.compose("logs", "--no-color", "--tail", "250", *services, check=False, timeout=120)
+        tail = "4000" if self.args.diagnose_dms else "250"
+        logs = self.compose("logs", "--no-color", "--tail", tail, *services, check=False, timeout=120)
         text = logs.stdout + logs.stderr
         for value in secret_values(self.env):
             text = text.replace(value, "[redacted]")
@@ -387,6 +395,8 @@ def main():
     parser.add_argument("--evidence", default="replication-evidence.json")
     parser.add_argument("--diagnostics", default="replication-diagnostics.log",
                         help="written when a check fails: redacted log tails")
+    parser.add_argument("--diagnose-dms", action="store_true",
+                        help="dump DMs' goroutines 25 s into the first failover, then stop")
     parser.add_argument("--keep", action="store_true", help="leave the project running for inspection")
     args = parser.parse_args()
 
