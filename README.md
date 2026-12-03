@@ -1688,6 +1688,8 @@ record the Lab 4 inventory verified on 12 November 2026. See the
 and the earlier populated Warehouse acceptance.
 [deployment/releases.json](deployment/releases.json) records all eleven full
 SHAs and digests. No application tests or container startup were run for this refresh.
+The Moderation and Discord DMs rows were refreshed on 3 December 2026 the same way, to the
+releases pinned in [docs/lab5-release-pins.md](docs/lab5-release-pins.md).
 
 | Component | Published image inventory | Storage |
 | --- | --- | --- |
@@ -1697,8 +1699,8 @@ SHAs and digests. No application tests or container startup were run for this re
 | Session | `vasiok11/student-id-session-service:lab4-1.3.0-build.37` | Own PostgreSQL 16 |
 | Applicant | `andreiisthebest/student-id-applicant-service:lab3-1.2.0` | Own PostgreSQL 16 |
 | University Record | `andreiisthebest/student-id-university-record-service:lab3-1.2.0` | Own PostgreSQL 16 |
-| Moderation | `meow3r/student-id-moderation-service:lab3-0.8.0` | Own PostgreSQL 16 |
-| Discord DMs | `meow3r/student-id-discord-dms-service:lab3-0.8.0` | Redis 7.4 / AOF |
+| Moderation | `meow3r/student-id-moderation-service:lab3-0.13.2` | Own PostgreSQL 16 |
+| Discord DMs | `meow3r/student-id-discord-dms-service:lab3-0.13.0` | Redis 7.4 / AOF |
 | Service Discovery | `cmmarin/student-id-service-discovery:lab4-0.8.0` | In-memory registry |
 | Message Broker | `andreiisthebest/student-id-message-broker:lab4-0.6.0` | In-memory queues/results |
 | Gateway | `vasiok11/student-id-gateway-service:lab4-2.1.1-build.59` | None |
