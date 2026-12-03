@@ -2,9 +2,7 @@
 
 ## Lab 5 Grade 10 handoff
 [Presentation walkthrough, Postman checks and Docker Hub releases](docs/lab5-presentation.md)
-cover the dossier saga and populated Warehouse. See the
-[Lab 5 architecture](docs/architecture-lab5.mmd) for ETL, Warehouse, Redis
-sharding and the optional PostgreSQL HA topology.
+cover the dossier saga and populated Warehouse.
 
 [Lab 5 Grade 8 dossier protocol and Credential owner handoff](docs/dossier-2pc.md)
 is an opt-in candidate using real participant PostgreSQL preparation. Shared
