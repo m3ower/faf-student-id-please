@@ -21,7 +21,7 @@
     "broker": {
       "commit": "bba8d2ba58f69436fecf592ca045e21a5845c66c",
       "implementationCommit": "bba8d2b",
-      "pr": "https://github.com/Andreiisthebest/student-id-message-broker-service/pull/49",
+      "pr": "https://github.com/Andreiisthebest/student-id-message-broker/pull/49",
       "featureCi": "PASS"
     }
   },
@@ -50,24 +50,67 @@
     }
   },
   "jointAcceptance": {
-    "result": "NOT_RUN",
-    "credentialOwnerAcceptance": false,
-    "blocker": "Credential saga-capable real image/artifact and owner-reviewed configuration/ports have not been supplied.",
-    "procedure": "Broker PR #49 scripts/verify_dossier_saga.py; requires four real images, no Credential business fixture."
+    "result": "PASS",
+    "checks": 89,
+    "actualServices": [
+      "message-broker",
+      "credential-service",
+      "university-record-service",
+      "applicant-service"
+    ],
+    "contractPeers": [
+      "service-discovery"
+    ],
+    "credentialOwnerAcceptance": true,
+    "cases": [
+      "success/lost replies",
+      "failure after every committed prefix",
+      "duplicates/late delivery",
+      "all-process/database restart",
+      "compensation conflict/readiness"
+    ],
+    "traceEvents": 2887,
+    "provenance": {
+      "broker": {
+        "tag": "andreiisthebest/student-id-message-broker:lab4-0.10.0",
+        "image": "andreiisthebest/student-id-message-broker@sha256:8c97e8cc72cde698d64b825b78edcaddfbbb5c222b6f248d4ab3719911c61487",
+        "revision": "545a75a8417149c70d0f07d9b08e8afc6284a6e6"
+      },
+      "applicant": {
+        "tag": "andreiisthebest/student-id-applicant-service:lab3-1.9.0",
+        "image": "andreiisthebest/student-id-applicant-service@sha256:c54efd2d4e4c177d536f9d4ae7338c231d3aef7a9ce4db163c69cde1e2cf818d",
+        "revision": "0a8233fd2bd025309f3ee499235b35ebe21f3b4f"
+      },
+      "record": {
+        "tag": "andreiisthebest/student-id-university-record-service:lab3-1.9.0",
+        "image": "andreiisthebest/student-id-university-record-service@sha256:3392546ce4586af742f48a7912b7f7ceba5a188d9a563bb673c822c0296a4da2",
+        "revision": "e4d97124b1ed6bb2aa9907f1850c2e6823472090"
+      },
+      "credential": {
+        "tag": "cmmarin/student-id-credential-service:lab5-1.8.1",
+        "image": "cmmarin/student-id-credential-service@sha256:0a8ace0f44e396c6560d2f2025aa46fbcc15c15478c727930d262b36e5e17dfb",
+        "revision": "058e7719bdd5685650568004e6488c13cb7f9763"
+      },
+      "database": {
+        "tag": "postgres:16-alpine",
+        "image": "postgres@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d",
+        "revision": null
+      }
+    },
+    "runId": "grade9-d4ec3d0d03"
   },
   "activation": {
     "defaultEnabled": false,
-    "grade9ImagesPublished": false,
-    "sharedDeploymentChanged": false,
-    "grade9ReadyForRelease": false
+    "grade9ImagesPublished": true,
+    "sharedDeploymentChanged": false
   },
   "preservedGrade8Evidence": [
     "docs/dossier-grade8-evidence.json",
     "docs/credential-dossier-joint-evidence.json"
   ],
   "limits": [
-    "Unit coordinator participant doubles are not final joint acceptance.",
-    "The four-real-application failure procedure is syntax checked but not executed.",
-    "Candidate image smoke/admission tests do not verify participant business integration."
+    "Discovery was a contract peer for this saga run.",
+    "The sanitized 0.10.1 Broker control API is a later release than the Broker used in this run.",
+    "The saga run does not exercise the full Warehouse deployment."
   ]
 }
