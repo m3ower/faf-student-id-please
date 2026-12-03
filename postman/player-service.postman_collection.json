@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Student ID - Player Service",
-    "description": "Real Player CRUD/login/teams through Gateway at localhost:8090. Run in order against the new baseline source/reviewed image, not the old pinned Lab 3 image. Player and Gateway require matching RSA private/public keys and distinct machine target credentials. Login supplies real access/refresh tokens in transient runner variables; never export populated secrets. Backend identity is bound to verified JWT sub. Synthetic accounts are deleted at the end; no internal operations or fabricated JWTs are used. Refreshed 2026-11-12 from shared dev bdf7190. Gateway boundary and separate operational log checks are included. Current private service source was not accessible during this review; public shared contracts do not establish runtime acceptance. See ../docs/lab4-configuration-review.md.",
+    "description": "Real Player CRUD/login/teams through Gateway at localhost:8090. Run in order against the published CPR release combination. Player and Gateway require matching RSA private/public keys and distinct machine target credentials. Login supplies real access/refresh tokens in transient runner variables; never export populated secrets. Backend identity is bound to verified JWT sub. Synthetic accounts are deleted at the end; no internal operations or fabricated JWTs are used. Lab 5 reporting checks are in a separate optional folder and use the private service address and a dedicated export credential. See postman/README.md for the released images and setup.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -67,6 +67,14 @@
       "value": "",
       "type": "string",
       "description": "Separate operations secret. Set only in a private local environment; never commit it."
+    },
+    {
+      "key": "reportingBaseUrl",
+      "value": ""
+    },
+    {
+      "key": "warehouseExportToken",
+      "value": ""
     }
   ],
   "item": [
@@ -811,6 +819,107 @@
               }
             }
           ]
+        }
+      ]
+    },
+    {
+      "name": "Optional Lab 5 - Private Warehouse reporting",
+      "description": "Requires a running Warehouse overlay and private network access. Set reportingBaseUrl to the service origin and warehouseExportToken to its dedicated reporting credential. Run separately from the public Gateway checks.",
+      "item": [
+        {
+          "name": "Reporting rejects missing bearer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Service-Name",
+                "value": "warehouse-etl"
+              }
+            ],
+            "url": {
+              "raw": "{{reportingBaseUrl}}/internal/v1/analytics/snapshot",
+              "host": [
+                "{{reportingBaseUrl}}"
+              ],
+              "path": [
+                "internal",
+                "v1",
+                "analytics",
+                "snapshot"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Read version 1 reporting snapshot",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Version 1 reporting envelope and dataset', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys('schemaVersion', 'source', 'capturedAt', 'datasets');",
+                  "  pm.expect(body.schemaVersion).to.eql(1);",
+                  "  pm.expect(body.source).to.eql('player-service');",
+                  "  pm.expect(Number.isNaN(Date.parse(body.capturedAt))).to.eql(false);",
+                  "  pm.expect(body.datasets).to.be.an('array').with.lengthOf(1);",
+                  "  pm.expect(body.datasets[0].name).to.eql('players');",
+                  "  pm.expect(body.datasets[0].records).to.be.an('array');",
+                  "  body.datasets[0].records.forEach(row => {",
+                  "    pm.expect(row).to.have.all.keys('id', 'data');",
+                  "    pm.expect(row.id).to.be.a('string');",
+                  "    pm.expect(row.data).to.have.all.keys('level', 'xp', 'shiftsCompleted', 'accuracyTotal', 'disciplinaryActions');",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Service-Name",
+                "value": "warehouse-etl"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{warehouseExportToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{reportingBaseUrl}}/internal/v1/analytics/snapshot",
+              "host": [
+                "{{reportingBaseUrl}}"
+              ],
+              "path": [
+                "internal",
+                "v1",
+                "analytics",
+                "snapshot"
+              ]
+            }
+          }
         }
       ]
     }

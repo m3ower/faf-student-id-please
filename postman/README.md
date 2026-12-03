@@ -8,8 +8,7 @@ is required for the loopback operational interface. See
 are a failed prerequisite, not proof that the service is idle or healthy.
 
 The eight `*-service.postman_collection.json` files are the editable service
-collections. All were refreshed from shared `origin/dev` (`bdf7190`, fetched
-2026-11-12), then checked and corrected locally. Import the individual files or
+collections. Import the individual files or
 the generated `Student-ID-Please-Lab-1.postman_collection.json`. That historical
 filename now contains all eight services and a whole-system log download.
 
@@ -58,10 +57,34 @@ The selected published Gateway returns 404 for unsupported method/path pairs.
 Its current allowlist also omits Player logout. The Player collection names that
 known 404 gap explicitly; it does not claim that logout/revocation succeeded.
 
-Private source access was unavailable for Player, Session, Credential, Rules,
-Moderation and DMs. Their collections match the latest shared exports plus the
-local corrections; that is not proof they match unpublished private changes or
-pass against a running deployment.
-
 The obsolete Applicant/Record Task 5 adapters remain archived under `legacy/`
 and are excluded from generated current collections.
+
+## Lab 5 Player and Session reporting
+
+Use the [published image pins](../docs/lab5-release-pins.md) for the base,
+Broker and Warehouse overlays. Public Player and Session requests use Gateway
+at `http://localhost:8090` with the existing login flow. Run the optional
+**Lab 5 - Private Warehouse reporting** folder on its own from a runner with
+access to the private Compose network. Reporting requests go straight to the
+service and use these separate variables:
+
+| Collection | `reportingBaseUrl` inside Compose | Private `warehouseExportToken` value |
+| --- | --- | --- |
+| Player | `http://player-service:8080` | `PLAYER_WAREHOUSE_EXPORT_TOKEN` |
+| Session | `http://session-service:8080` | `SESSION_WAREHOUSE_EXPORT_TOKEN` |
+
+For the combined collection, use the corresponding `player_` or `session_`
+variable prefix. Keep both credentials in your private environment. The folder
+sends `X-Service-Name: warehouse-etl`, checks that a missing bearer returns 401,
+then validates the authenticated version 1 snapshot against the
+[Warehouse extraction contract](../docs/warehouse-extraction.md). An empty
+dataset is a valid snapshot. Run Session's core flow before both reporting
+folders to leave Player and Session rows to inspect. Player's public sequence
+deletes its test account at the end.
+
+An isolated run against the pinned images passed 65 Newman assertions across
+Player and Session's public core, Gateway boundaries, and private reporting.
+Wait for both services to be healthy through Gateway before running the
+collections. Optional lifecycle and log-export folders have separate
+prerequisites and were outside this Newman run.

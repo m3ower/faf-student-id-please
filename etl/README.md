@@ -25,3 +25,8 @@ Published release: `vasiok11/student-id-warehouse-etl:lab5-0.1.0`, built from CP
 commit `90a6a2616788a33375140418e653994c6b76fbbd`. The Warehouse overlay defaults
 to its immutable digest; `WAREHOUSE_ETL_IMAGE` can explicitly override it.
 See [release details](../docs/warehouse-all-sources.md#published-etl-release).
+
+Use the [Lab 5 release pins](../docs/lab5-release-pins.md) to select matching
+source images. The populated acceptance verified all eight exports and nine
+views, record updates and deletions, replay, and preservation of committed
+data during a real source outage. ETL runs as a job and has no HTTP endpoint.

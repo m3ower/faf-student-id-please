@@ -4,7 +4,7 @@
 is an opt-in candidate using real participant PostgreSQL preparation. Shared
 activation requires the actual Credential implementation and joint acceptance.
 
-## Lab 5 Warehouse and ETL candidate
+## Lab 5 Warehouse and ETL
 
 The [Warehouse extraction contract](docs/warehouse-extraction.md) and
 [ETL job](etl/README.md) configure all eight services and nine reporting datasets.
@@ -13,9 +13,18 @@ owner handoffs and describes release prerequisites and acceptance checks.
 The opt-in `docker-compose.warehouse.yml` adds a persistent PostgreSQL
 Warehouse and a one-shot ETL job. No service reads another service's database;
 reporting HTTP is an explicitly documented operational extraction path.
-Source configuration does not imply published images or full deployed acceptance.
-The overlay requires explicit export-capable images and eight distinct reporting
-tokens. Existing base image pins are preserved.
+Use the [published release pins](docs/lab5-release-pins.md) and eight distinct
+reporting tokens. The pinned combination passed populated acceptance with all
+eight reporting sources. The [Postman instructions](postman/README.md#lab-5-player-and-session-reporting)
+cover the private Player and Session reporting endpoints.
+
+Player and Session each expose `GET /internal/v1/analytics/snapshot` on the
+private Compose network. ETL authenticates with a per-service reporting bearer
+token and sends `X-Service-Name: warehouse-etl`. The response carries
+`schemaVersion`, `source`, `capturedAt`, and `datasets`, where each dataset
+contains a `name` and `records` of `{id, data}`. Player exports progression
+totals in `players`. Session exports shift state and results in `sessions`.
+The [reporting contract](docs/warehouse-extraction.md) lists the allowed fields.
 The ETL image is published as `vasiok11/student-id-warehouse-etl:lab5-0.1.0`;
 the overlay selects its immutable digest. See the
 [release details](docs/warehouse-all-sources.md#published-etl-release).
